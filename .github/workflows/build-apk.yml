@@ -1,0 +1,65 @@
+
+name: Build Android APK
+
+on:
+  push:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout GitHub repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Create Android project
+        run: npx cap add android
+
+      - name: Sync application
+        run: npx cap sync android
+
+      - name: Build Android APK
+        working-directory: android
+        shell: bash
+        run: |
+          chmod +x gradlew
+
+          for attempt in 1 2 3; do
+            echo "Build attempt $attempt"
+
+            if ./gradlew assembleDebug --no-daemon; then
+              exit 0
+            fi
+
+            echo "Build failed. Retrying..."
+            sleep 15
+          done
+
+          exit 1
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: My-Todo-App-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
